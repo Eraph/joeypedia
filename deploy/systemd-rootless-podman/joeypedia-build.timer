@@ -1,0 +1,19 @@
+[Unit]
+Description=Trigger the weekly Joeypedia ZIM build
+
+[Timer]
+# Weekly, Monday 03:00. NOTE: OnCalendar cannot read the environment
+# file (env expansion applies only to Exec* command lines), so the
+# schedule lives here. Machine-specific overrides belong in a drop-in:
+#   systemctl --user edit joeypedia-build.timer
+OnCalendar=Mon *-*-* 03:00:00
+
+# If the host was down at the scheduled time, run on next wake
+Persistent=true
+
+# Small jitter so multiple timers never fire in perfect lockstep
+RandomizedDelaySec=15m
+Unit=joeypedia-build.service
+
+[Install]
+WantedBy=timers.target

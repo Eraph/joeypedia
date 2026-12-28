@@ -1,0 +1,36 @@
+[Unit]
+Description=Joeypedia ZIM build (mwoffliner, run-once)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+
+# All tunables live in the environment file (see ../build.env.example).
+# Copy the example to %h/.config/joeypedia/build.env and edit it there.
+# This unit fails loudly if the file is missing.
+EnvironmentFile=%h/.config/joeypedia/build.env
+
+# systemd's default 90s start timeout would kill a long build
+TimeoutStartSec=6h
+
+# Bail early with a clear journal message if the curated list is missing
+ExecStartPre=/usr/bin/test -s ${LIST_DIR}/${ARTICLE_LIST_NAME}
+
+# Fresh container per trigger; --replace clears a stale name left by a
+# crashed previous run
+ExecStart=/usr/bin/podman run --rm --replace --name joeypedia-build \
+  --volume ${OUTPUT_DIR}:/output:Z \
+  --volume ${LIST_DIR}:/articlelist:ro,Z \
+  ${IMAGE} \
+  --mwUrl=${MW_URL} \
+  --adminEmail=${ADMIN_EMAIL} \
+  --articleList=/articlelist/${ARTICLE_LIST_NAME} \
+  --format=${FORMAT} \
+  --outputDirectory=/output \
+  --customZimTitle=${ZIM_TITLE} \
+  --customZimDescription=${ZIM_DESCRIPTION}
+
+# Retention: keep the RETAIN_COUNT newest ZIMs, prune the rest.
+# ${VAR} here is expanded by systemd before the shell sees the command.
+ExecStartPost=/bin/sh -c 'cd ${OUTPUT_DIR} && ls -t *.zim 2>/dev/null | tail -n +$((${RETAIN_COUNT}+1)) | xargs -r rm --'
