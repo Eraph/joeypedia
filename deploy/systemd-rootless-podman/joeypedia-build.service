@@ -6,7 +6,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 
-# All tunables live in the environment file (see ../build.env.example).
+# All tunables live in the environment file (see ../../build.env.example).
 # Copy the example to %h/.config/joeypedia/build.env and edit it there.
 # This unit fails loudly if the file is missing.
 EnvironmentFile=%h/.config/joeypedia/build.env
@@ -18,14 +18,23 @@ TimeoutStartSec=6h
 ExecStartPre=/usr/bin/test -s ${LIST_DIR}/${ARTICLE_LIST_NAME}
 
 # Fresh container per trigger; --replace clears a stale name left by a
-# crashed previous run
+# crashed previous run.
+#
+# NOTE 1: the image's entrypoint is a wrapper expecting the command to
+# run as its first argument — hence "mwoffliner" after ${IMAGE}.
+# Omitting it makes the wrapper try to exec the first flag as a
+# binary ("exec: --mwUrl=...: not found").
+#
+# NOTE 2: the flag for supplying a curated title list is --pageList
+# (--articleList is a deprecated alias this image does not accept).
 ExecStart=/usr/bin/podman run --rm --replace --name joeypedia-build \
   --volume ${OUTPUT_DIR}:/output:Z \
   --volume ${LIST_DIR}:/articlelist:ro,Z \
   ${IMAGE} \
+  mwoffliner \
   --mwUrl=${MW_URL} \
   --adminEmail=${ADMIN_EMAIL} \
-  --articleList=/articlelist/${ARTICLE_LIST_NAME} \
+  --pageList=/articlelist/${ARTICLE_LIST_NAME} \
   --format=${FORMAT} \
   --outputDirectory=/output \
   --customZimTitle=${ZIM_TITLE} \
